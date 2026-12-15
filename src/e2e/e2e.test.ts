@@ -1,4 +1,4 @@
-import { SELF, env, runInDurableObject } from "cloudflare:test";
+import { SELF, env, reset, runInDurableObject } from "cloudflare:test";
 import { hc } from "hono/client";
 import { fromUint8Array } from "js-base64";
 
@@ -6,6 +6,11 @@ import { createSyncMessage, createYDocMessage } from "./helper";
 
 import type { AppType } from ".";
 import type { InternalYDurableObject } from "../yjs/internal";
+
+// Storage is isolated per test file, not per test, and these tests share rooms.
+afterEach(async () => {
+  await reset();
+});
 
 describe("yRoute Shorthand", () => {
   it("should return a route", async () => {

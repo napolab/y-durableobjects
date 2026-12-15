@@ -18,7 +18,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Testing
 
-- Tests use Vitest with Cloudflare Workers pool
+- Tests use Vitest 5 and run inside workerd through `@cloudflare/vitest-plugin`
+- Storage is isolated per test file, not per test: use unique room IDs or `reset()` from `cloudflare:test`
 - Run a single test: `pnpm test path/to/test.test.ts`
 - Tests are configured with `vitest.config.ts` using Cloudflare Workers environment
 
