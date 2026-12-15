@@ -1,11 +1,11 @@
 name = "yjs-workers"
-compatibility_date = "2023-01-01"
+compatibility_date = "2025-07-30"
 workers_dev=false
 main="src/index.ts"
 
 [[durable_objects.bindings]]
 name = "Y_DURABLE_OBJECTS"
-class_name = "YDurableObjects"
+class_name = "Room"
 
 [[migrations]]
 tag = "v1"
@@ -18,3 +18,9 @@ renamed_classes = [{ from = "YjsProvider", to = "YWebsocket" }]
 [[migrations]]
 tag = "v3"
 renamed_classes = [{ from = "YWebsocket", to = "YDurableObjects" }]
+
+# A key-value class cannot become a SQLite one, so the rooms moved to a new class.
+# YDurableObjects stays exported because it still holds the old rooms.
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Room"]
