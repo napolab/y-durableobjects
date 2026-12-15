@@ -6,3 +6,4 @@ build
 .claude/*
 !.claude/skills/
 .mutator/
+_apalache-out/

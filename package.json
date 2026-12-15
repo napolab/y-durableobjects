@@ -61,7 +61,15 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest --passWithNoTests",
     "mutation": "mutator",
-    "mutation:diff": "mutator --since origin/main"
+    "mutation:diff": "mutator --since origin/main",
+    "spec": "npm-run-all -s spec:typecheck spec:test spec:simulate spec:sensitivity",
+    "spec:typecheck": "quint typecheck spec/durable-object.qnt && quint typecheck spec/design.qnt",
+    "spec:test": "quint test spec/design.qnt --main=coalescing && quint test spec/design.qnt --main=immediate",
+    "spec:simulate": "pnpm spec:simulate:mode --main=coalescing && pnpm spec:simulate:mode --main=immediate",
+    "spec:simulate:mode": "quint run spec/design.qnt --seed=0x5eed --max-samples=10000 --max-steps=50 --verbosity=1",
+    "spec:sensitivity": "node spec/check-sensitivity.mjs",
+    "spec:verify": "pnpm spec:verify:mode --main=small_immediate && pnpm spec:verify:mode --main=small && pnpm spec:verify:mode --main=small_compaction && pnpm spec:verify:mode --main=small_crowd",
+    "spec:verify:mode": "quint verify spec/design.qnt --backend=tlc --verbosity=1"
   },
   "author": "naporin0624",
   "files": [
@@ -82,6 +90,7 @@
     "@eslint/compat": "^1.2.8",
     "@eslint/eslintrc": "^3.3.1",
     "@eslint/js": "^9.24.0",
+    "@informalsystems/quint": "0.35.0",
     "@mizchi/mutator": "0.5.8",
     "@typescript-eslint/eslint-plugin": "^8.30.1",
     "@typescript-eslint/parser": "^8.30.1",
