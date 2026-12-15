@@ -8,9 +8,17 @@ export default defineConfig({
         configPath: "./wrangler.toml",
       },
       miniflare: {
-        // Vitest 5 imports node:inspector, which nodejs_compat only provides
-        // by default from compatibility date 2026-01-29.
-        compatibilityFlags: ["nodejs_compat", "enable_nodejs_inspector_module"],
+        // Runtime features the test tooling needs and the compatibility date in
+        // wrangler.toml predates. They are on by default from the date given.
+        compatibilityFlags: [
+          "nodejs_compat",
+          // Vitest 5 imports node:inspector (2026-01-29)
+          "enable_nodejs_inspector_module",
+          // mutator patches node:child_process through require()
+          // (2026-03-17 and 2026-01-22)
+          "enable_nodejs_child_process_module",
+          "require_returns_default_export",
+        ],
       },
     }),
   ],

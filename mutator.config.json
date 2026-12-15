@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/@mizchi/mutator/schema/mutator.config.schema.json",
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.d.ts",
+    "src/e2e/**",
+    "src/yjs/internal.ts",
+    "src/yjs/storage/type.ts"
+  ]
+}

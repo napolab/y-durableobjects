@@ -3,4 +3,6 @@ node_modules
 dist
 build
 .mcp.json
-.claude/
+.claude/*
+!.claude/skills/
+.mutator/
