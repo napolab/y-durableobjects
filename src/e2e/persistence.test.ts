@@ -51,6 +51,13 @@ describe("persistence", () => {
 
       expect(meter.data + meter.table).toBe(0);
       expect(clock.due).toEqual([]);
+      // The meter does not see the key-value methods, which look for a document
+      // of v1. They would keep their rows in a table of their own.
+      await room.run((_, { storage }) => {
+        expect(
+          storage.sql.exec("SELECT name FROM sqlite_master").toArray(),
+        ).toEqual([]);
+      });
     });
 
     it("are 1 for a single edit, and 2 once for the table", async () => {
