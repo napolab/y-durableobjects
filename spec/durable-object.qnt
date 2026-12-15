@@ -12,7 +12,8 @@
  *  - One event (a message, a close, a timer, an RPC) is one atomic step, as in a
  *    Durable Object handler that does not await between storage writes. Messages
  *    in flight are not modelled: a message to a hibernated object wakes it.
- *  - Sizes are counted in updates, not in bytes.
+ *  - Sizes are counted in updates, not in bytes. Awareness states always fit in the attachment, so the
+ *    fallback of section 4.4 for states that are too large is not modelled.
  *  - Time is a counter of ticks, and a due timer fires before time moves on.
  */
 module durable_object {
@@ -24,7 +25,7 @@ module durable_object {
   const PENDING_LIMIT: int
   /// Section 4.3: a tail row with more updates than this is compacted.
   const TAIL_LIMIT: int
-  /// Updates held by one snapshot row (the 2 MB row limit).
+  /// Updates held by one snapshot row (section 4.3: a row stays below 2 MB).
   const SNAPSHOT_ROW_SIZE: int
   /// Bounds that keep the state space finite.
   const MAX_UPDATES: int
@@ -41,7 +42,8 @@ module durable_object {
     online: bool,
     // Other clients whose cursor this client shows.
     cursors: Set[str],
-    // Awareness ids owned by the connection. Kept in the WebSocket attachment, so it survives hibernation.
+    // Awareness ids owned by the connection. They are kept in the WebSocket attachment together with their
+    // states, so they survive hibernation.
     owned: Set[str],
   }
 
@@ -157,17 +159,22 @@ module durable_object {
   pure def rowsFor(doc: Set[int]): int =
     (doc.size() + SNAPSHOT_ROW_SIZE - 1) / SNAPSHOT_ROW_SIZE
 
-  /// Runs before every event. An object that is not in memory is constructed from storage.
-  /// Section 4.4: it does not ask the open connections to sync again.
+  /// Runs before every event. An object that is not in memory is constructed from storage and from the
+  /// attachments of the open connections. Section 4.4: it does not ask those connections to sync again.
   pure def wake(w: World): World =
     if (w.memory.awake) { ...w, step: quietStep }
     else {
-      ...w,
-      memory: { ...noMemory, awake: true, doc: w.stored() },
-      step: { ...quietStep, woke: w.online() != Set() },
-      clients: if (isBroken("attachment keeps awareness owner"))
+      pure val clients = if (isBroken("attachment keeps awareness owner"))
           w.clients.keys().mapBy(c => { ...w.clients.get(c), owned: Set() })
-        else w.clients,
+        else w.clients
+      pure val restored = if (isBroken("waking restores the awareness states")) Set()
+        else CLIENTS.map(c => clients.get(c).owned).flatten()
+      {
+        ...w,
+        memory: { ...noMemory, awake: true, doc: w.stored(), awareness: restored },
+        step: { ...quietStep, woke: w.online() != Set() },
+        clients: clients,
+      }
     }
 
   /// The instance is gone: a crash, a deploy, or section 4.5. Every connection closes with it.
@@ -379,7 +386,7 @@ module durable_object {
   }
 
   /// A client sends back the cursor of someone else. y-websocket does this for every awareness change it
-  /// receives. It matters only when the server has forgotten that cursor, that is after it hibernated.
+  /// receives. It is enabled only while the object hibernates: otherwise the server knows that cursor already.
   pure def relayed(w: World, client: str, subject: str): World = {
     pure val awake = w.wake()
     pure val hasOwner = CLIENTS.exists(c => awake.clients.get(c).owned.contains(subject))
@@ -546,6 +553,12 @@ module durable_object {
   invariant noGhostCursors = world.online().forall(c =>
     world.clients.get(c).cursors.subseteq(world.online()))
 
+  /// カーソルの表示 (4.4). A connected client shows every cursor that another open connection owns, also when it
+  /// joined after the object hibernated.
+  invariant everyCursorIsShown = world.online().forall(c =>
+    world.online().exclude(Set(c)).forall(other =>
+      world.clients.get(other).owned.exclude(Set(c)).subseteq(world.clients.get(c).cursors)))
+
   /// 配信 (4.6). Replies reach the requester only, and nothing is sent back to its sender.
   invariant deliveryIsTargeted = world.step.sent.forall(m =>
     if (m.kind == "reply" or m.kind == "request") m.to == m.cause else m.to != m.cause)
@@ -585,9 +598,6 @@ module durable_object {
   observation wakesWithConnections = world.step.woke
   observation compacts = world.disk.snapshot != Set()
   observation compactsTwice = world.disk.snapshot.size() > TAIL_LIMIT + PENDING_LIMIT + 1
-  /// Not a goal but a known gap: after hibernation, someone who joins does not see the cursors that were
-  /// already there until their owners renew them.
-  observation joinerMissesCursor = world.online().exists(c =>
-    world.online().exclude(Set(c)).exists(other =>
-      world.clients.get(other).owned.contains(other) and not(world.clients.get(c).cursors.contains(other))))
+  observation joinerSeesRestoredCursor = world.step.woke and world.step.sent.exists(m =>
+    m.kind == "reply" and world.clients.get(m.to).cursors != Set())
 }

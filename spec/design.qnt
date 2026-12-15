@@ -77,6 +77,12 @@ module coalescing {
       .expect(world.step.sent == Set() and world.clients.get("bob").cursors == Set()
         and world.clients.get("alice").online == false)
 
+  /// The owner stays silent, and the cursor is there at once.
+  run joinerAfterHibernationSeesCursorsTest =
+    init.then(connect("alice", true)).then(announce("alice")).then(hibernate)
+      .then(connect("bob", true))
+      .expect(world.clients.get("bob").cursors == Set("alice"))
+
   run compactionKeepsTheDocumentTest =
     init.then(connect("alice", true))
       .then(edit("alice", true)).then(edit("alice", true)).then(edit("alice", true)).then(edit("alice", true))

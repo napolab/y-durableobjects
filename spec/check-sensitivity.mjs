@@ -43,6 +43,7 @@ const EXPECTED = [
   ["a close removes its own awareness only", "onlyClosedCursorsDrop"],
   ["a relayed cursor keeps its owner", "onlyClosedCursorsDrop"],
   ["attachment keeps awareness owner", "noGhostCursors"],
+  ["waking restores the awareness states", "everyCursorIsShown"],
   ["a reply goes to the requester only", "deliveryIsTargeted"],
   ["no echo to the sender", "deliveryIsTargeted"],
   ["only a full tail is compacted", "compactionIsRare"],
