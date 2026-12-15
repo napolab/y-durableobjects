@@ -292,6 +292,58 @@ describe("persistence", () => {
     expect(await room.storedText()).toBe("");
   });
 
+  it("bills nothing for an empty document that updateYDoc() gets", async () => {
+    const room = new TestRoom();
+    await room.stub.updateYDoc(await new TestRoom().stub.getYDoc());
+
+    expect(meter.data + meter.table).toBe(0);
+  });
+
+  // v1 only used the key-value methods, which SQLite-backed classes have, too.
+  describe("a document that v1 saved in the same SQLite-backed class", () => {
+    const openV1 = async () => {
+      const room = new TestRoom();
+      const doc = new Doc();
+      const updates: Uint8Array[] = [];
+      doc.on("update", (update: Uint8Array) => updates.push(update));
+      for (const text of ["c", "b", "a"]) doc.getText("root").insert(0, text);
+      await room.run(async (_, { storage }) => {
+        await storage.put("ydoc:state:bytes", 1);
+        await storage.put("ydoc:state:count", 2);
+        await storage.put("ydoc:state:doc", updates[0]);
+        await storage.put("ydoc:update:1", updates[1]);
+        await storage.put("ydoc:update:2", updates[2]);
+      });
+      await room.crash();
+
+      return room;
+    };
+
+    it("is taken over, in one row", async () => {
+      const room = await openV1();
+      const alice = await TestClient.connect(room.stub);
+
+      expect(alice.text).toBe("abc");
+      expect(await room.storedText()).toBe("abc");
+      expect(meter.data).toBe(1);
+      expect(clock.due).toEqual([]);
+    });
+
+    it("is not looked at again", async () => {
+      const room = await openV1();
+      const alice = await TestClient.connect(room.stub);
+      await alice.type("d");
+      await alice.close();
+      await room.run(async (_, { storage }) => {
+        await storage.put("ydoc:update:3", new Uint8Array([1, 2, 3]));
+      });
+      await room.crash();
+      clock.forget();
+
+      expect((await TestClient.connect(room.stub)).text).toBe("abcd");
+    });
+  });
+
   it("saves every update at once with an interval of 0", async () => {
     const room = new TestRoom("IMMEDIATE");
     const alice = await TestClient.connect(room.stub);

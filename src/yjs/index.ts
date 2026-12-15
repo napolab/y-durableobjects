@@ -6,7 +6,7 @@ import { WSSharedDoc } from "../yjs/remote";
 import { AwarenessOwners } from "./awareness";
 import { setupWSConnection } from "./client/setup";
 import { createApp } from "./hono";
-import { assertRawUpdate } from "./legacy";
+import { assertRawUpdate, loadV1 } from "./legacy";
 import { onUnsavedUpdate, UpdateWriter } from "./persistence";
 import { assertSqlite, UpdateStorage } from "./storage";
 
@@ -72,7 +72,8 @@ export class YDurableObjects<T extends Env> extends DurableObject<
   }
 
   protected async onStart(): Promise<void> {
-    for (const update of this.storage.load()) {
+    const saved = this.storage.load();
+    for (const update of saved) {
       applyUpdate(this.doc, update);
     }
 
@@ -90,6 +91,12 @@ export class YDurableObjects<T extends Env> extends DurableObject<
     onUnsavedUpdate(this.doc, (update) => {
       this.writer.add(update);
     });
+    if (saved.length === 0) {
+      // Saved like any other update, so the next start does not get here.
+      for (const update of await loadV1(this.state.storage)) {
+        applyUpdate(this.doc, update);
+      }
+    }
     this.doc.awareness.on(
       "update",
       (changes: AwarenessChanges, origin: unknown) => {

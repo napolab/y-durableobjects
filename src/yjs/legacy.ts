@@ -35,3 +35,16 @@ const isSyncMessage = (bytes: Uint8Array): boolean => {
     return false;
   }
 };
+
+/**
+ * Reads the document that v1 saved with the key-value methods. They work in a
+ * class with the SQLite storage backend as well, so such a class may hold one.
+ */
+export const loadV1 = async (
+  storage: DurableObjectStorage,
+): Promise<Uint8Array[]> => {
+  const snapshot = await storage.get<Uint8Array>("ydoc:state:doc");
+  const updates = await storage.list<Uint8Array>({ prefix: "ydoc:update:" });
+
+  return [...(snapshot === undefined ? [] : [snapshot]), ...updates.values()];
+};
