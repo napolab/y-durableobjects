@@ -11,6 +11,7 @@ The `y-durableobjects` library is designed to facilitate real-time collaboration
 ## Requirements
 
 - Hono version 4.3 or higher is required.
+- The Durable Object class must use the [SQLite storage backend](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/). If you come from v1, see [Migrating from v1](#migrating-from-v1).
 
 ## Installation
 
@@ -41,7 +42,7 @@ This configuration ensures that your Cloudflare Worker can correctly instantiate
 ```toml
 name = "your-worker-name"
 main = "src/index.ts"
-compatibility_date = "2024-04-05"
+compatibility_date = "2026-12-01"
 
 account_id = "your-account-id"
 workers_dev = true
@@ -55,8 +56,52 @@ bindings = [
 # Durable Objects migrations
 [[migrations]]
 tag = "v1"
-new_classes = ["YDurableObjects"]
+new_sqlite_classes = ["YDurableObjects"]
 ```
+
+New Workers can declare the class with [`exports`](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) instead of `migrations`, if their version of Wrangler supports it. One Worker cannot use both.
+
+```toml
+[exports.YDurableObjects]
+type = "durable-object"
+storage = "sqlite"
+```
+
+## Cost
+
+v2 is built to keep the bill of Cloudflare low. Rows written are the expensive part of storage ($1.00 per million, whatever their size), and a Durable Object is billed for its duration only while it cannot hibernate.
+
+| What happens                                          | Rows written by v2 | by v1 |
+| ----------------------------------------------------- | -----------------: | ----: |
+| A room is opened and closed without an edit           |                  0 |     3 |
+| A single edit, and the last client leaves             |                  1 |     7 |
+| 300 edits within a minute, and the last client leaves |                 61 | 1,203 |
+
+- The first edit of a room costs 2 more rows, once, to create the table.
+- About every 256 KiB of changes, the whole document is rewritten. That costs 1 row for each 2 MB of the document, and 1 for the row it replaces.
+- Connected clients cost no duration while they are idle. v1 kept a timer running, so it was billed as long as a room was in memory.
+
+### `flushInterval`
+
+An edit that follows a pause is saved at once. The edits after it are collected for up to `flushInterval` milliseconds, 1000 by default, and saved together in one row. Other clients always receive every edit immediately.
+
+If the Durable Object crashes, the edits of the last `flushInterval` can be lost. They come back when a client that has them reconnects. Nothing is at risk when the last client leaves or after `updateYDoc()`: both save before they finish.
+
+A longer interval costs less and risks more. `0` saves every edit at once:
+
+```typescript
+import { YDurableObjects } from "y-durableobjects";
+
+export class Room extends YDurableObjects<Env> {
+  constructor(state: DurableObjectState, env: Env["Bindings"]) {
+    super(state, env, { flushInterval: 0 });
+  }
+}
+```
+
+### Keepalive
+
+A client can send the text `ping` to keep its connection open. The runtime answers with the text `pong` without waking the Durable Object. `y-websocket` needs no such keepalive, and does not expect a text message.
 
 ## Usage
 
@@ -172,7 +217,7 @@ export { YDurableObjects };
 
 #### updateYDoc
 
-This API updates the state of the YDoc within a Durable Object.
+This API updates the state of the YDoc within a Durable Object. It takes a Yjs update, such as the result of `getYDoc()` or of `encodeStateAsUpdate()` of Yjs. The update is saved when the promise resolves.
 
 Example usage in Hono:
 
@@ -209,25 +254,21 @@ export { YDurableObjects };
 
 ### Extending with JS RPC
 
-By supporting JS RPC, `y-durableobjects` allows for advanced operations through extensions. You can manipulate the protected fields for custom functionality:
+By supporting JS RPC, `y-durableobjects` allows for advanced operations through extensions. You can manipulate the protected fields for custom functionality. Changes of `this.doc` are sent to the clients and saved, no matter how you make them:
 
 Example:
 
 ```typescript
-import { applyUpdate, encodeStateAsUpdate } from "yjs";
 import { YDurableObjects } from "y-durableobjects";
 
-export class CustomDurableObject extends YDurableObjects {
-  async customMethod() {
-    // Access and manipulate the YDoc state
-    const update = new Uint8Array([
-      /* some update data */
-    ]);
-    this.doc.update(update);
-    await this.cleanup();
+export class CustomDurableObject extends YDurableObjects<Env> {
+  async setTitle(title: string) {
+    this.doc.getMap("meta").set("title", title);
   }
 }
 ```
+
+The table `updates` belongs to the library. Use other names for your own tables.
 
 ### Hono RPC support for ClientSide
 
@@ -317,6 +358,78 @@ export const client = hc<AppType>(API_URL);
 const ws = client.editor[":id"].$ws({ param: { id: "example" } });
 //    ^?const ws: WebSocket
 ```
+
+## Migrating from v1
+
+### Breaking changes
+
+- The class needs the SQLite storage backend. See below for how to move your documents.
+- `updateYDoc()` takes a Yjs update instead of a message of the sync protocol. Pass `update` where you passed an encoder with `writeUpdate(encoder, update)`. Messages in the old format are refused with a `TypeError`.
+- Edits are saved within a second instead of at once. Set [`flushInterval`](#flushinterval) to `0` for the old behavior.
+- A malformed message closes the connection that sent it, with code 1007.
+- If the document cannot be saved, all connections are closed with code 1011 and the Durable Object restarts.
+- `YTransactionStorage` is gone, and the protected field `storage` has another type. Use `this.doc` to change the document and `this.state.storage` for your own data.
+- A client no longer receives its own edits back.
+
+### A class declared with `new_sqlite_classes`
+
+Update the package. v2 takes over the document that v1 saved when a room is opened for the first time. There is no way back to v1 for rooms that were edited after that.
+
+### A class declared with `new_classes`
+
+Cloudflare cannot convert a key-value class in place. Run both versions side by side, and copy each room when somebody opens it.
+
+1. Install v1 under another name.
+
+   ```bash
+   npm install y-durableobjects@2 y-durableobjects-v1@npm:y-durableobjects@1
+   ```
+
+2. Add a new class and leave the old one as it is. Do not change migrations that are already deployed.
+
+   ```toml
+   [durable_objects]
+   bindings = [
+     { name = "V1_DURABLE_OBJECTS", class_name = "YDurableObjects" },
+     { name = "Y_DURABLE_OBJECTS", class_name = "Room" }
+   ]
+
+   [[migrations]]
+   tag = "v1"
+   new_classes = ["YDurableObjects"]
+
+   [[migrations]]
+   tag = "v2"
+   new_sqlite_classes = ["Room"]
+   ```
+
+3. Copy the document before the connection is opened. Copying twice does no harm: Yjs merges the two, and a document that is already there is not written again.
+
+   ```typescript
+   import { Hono } from "hono";
+   import { YDurableObjects as Room, yRoute } from "y-durableobjects";
+   import { YDurableObjects } from "y-durableobjects-v1";
+
+   const app = new Hono<Env>();
+
+   app.use("/editor/:id", async (c, next) => {
+     const { V1_DURABLE_OBJECTS: v1, Y_DURABLE_OBJECTS: v2 } = c.env;
+     const name = c.req.param("id");
+     const doc = await v1.get(v1.idFromName(name)).getYDoc();
+     await v2.get(v2.idFromName(name)).updateYDoc(doc);
+
+     await next();
+   });
+   app.route(
+     "/editor",
+     yRoute<Env>((env) => env.Y_DURABLE_OBJECTS),
+   );
+
+   export default app;
+   export { Room, YDurableObjects };
+   ```
+
+4. When all rooms are copied, remove the middleware and the old binding. A migration with `deleted_classes = ["YDurableObjects"]` then deletes the old documents for good.
 
 ## Troubleshooting
 

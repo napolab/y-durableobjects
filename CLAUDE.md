@@ -34,6 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `spec/durable-object.qnt` is a [Quint](https://quint.sh) model of the SQLite design in `docs/superpowers/specs/`: the rules, the properties and the states worth reaching. `spec/design.qnt` holds its instances and concrete scenarios
 - `pnpm spec` - Type check, run the scenarios, simulate with a fixed seed, and check that the specification is able to fail (about a minute; runs in CI)
+- `pnpm spec:traces` - Sample runs of the model into `spec/traces.json`. Needed after every change of the model. `src/e2e/trace.test.ts` replays them against the real Durable Object
 - `pnpm spec:sensitivity "timer"` - Only the observations and broken rules whose name contains "timer"
 - `pnpm spec:verify` - Visit every reachable state of four small instances with TLC. Needs Java 21 and downloads Apalache, so it does not run in CI
 - Run one `quint verify` at a time
@@ -52,22 +53,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
    - Main Durable Object class extending Cloudflare's DurableObject
    - Manages WebSocket connections and Yjs document synchronization
-   - Handles persistence through YTransactionStorage
-   - Provides JS RPC methods: `getYDoc()` and `updateYDoc()`
+   - Takes `{ flushInterval }` as its third constructor argument
+   - Provides JS RPC methods: `getYDoc()` and `updateYDoc()`, which takes a raw Yjs update
+   - If a write fails, closes all connections with 1011 and aborts the instance
 
 2. **WSSharedDoc** (`src/yjs/remote/ws-shared-doc.ts`)
 
    - Yjs document wrapper with WebSocket notification support
    - Manages awareness protocol for collaborative features
-   - Handles document updates and broadcasts
+   - Replies to the requester, sends updates to everyone but the sender, and awareness to everyone (y-websocket relies on hearing its own)
 
-3. **YTransactionStorage** (`src/yjs/storage/index.ts`)
+3. **UpdateWriter** (`src/yjs/persistence/index.ts`)
 
-   - Persistence layer for Yjs updates
-   - Uses Durable Object storage with transaction support
-   - Implements incremental update storage with periodic compaction
+   - Decides when updates are written: the first one at once, the following ones together
+   - Owns the only timer, which exists only while updates are pending
+   - `onUnsavedUpdate()` also reports updates that wait for their dependencies, for which Yjs fires no event
 
-4. **Hono Integration** (`src/index.ts`)
+4. **UpdateStorage** (`src/yjs/storage/index.ts`)
+
+   - Keeps the document in the SQLite table `updates`: the tail in row 0, the snapshot in the rows from 1
+   - A write costs one billed row. Every index, `AUTOINCREMENT` or extra table would add to the bill
+
+5. **AwarenessOwners** (`src/yjs/awareness/index.ts`)
+
+   - Knows which connection owns which awareness state, and keeps both in the WebSocket attachment over hibernation
+
+6. **Hono Integration** (`src/index.ts`)
    - Provides `yRoute()` helper for easy Hono app integration
    - Handles WebSocket upgrade and connection routing
 
@@ -104,4 +115,4 @@ Tests follow these patterns:
 - Unit tests for individual components
 - Integration tests using Cloudflare Workers test environment
 - WebSocket connection tests with mock implementations
-- Storage tests with in-memory implementations
+- Storage tests with real SQLite. `RowMeter` counts the billed rows, `TestRoom` hibernates, crashes and breaks a Durable Object, and `FakeClock` controls its timers
