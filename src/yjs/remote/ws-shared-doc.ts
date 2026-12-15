@@ -48,8 +48,8 @@ export class WSSharedDoc extends Doc implements Notification<Uint8Array> {
     // カーソルなどの付加情報の更新通知
     this.awareness.on(
       "update",
-      ({ added, updated, removed }: AwarenessChanges, origin: unknown) => {
-        this.sendAwareness([...added, ...updated, ...removed], origin);
+      ({ added, updated, removed }: AwarenessChanges) => {
+        this.sendAwareness([...added, ...updated, ...removed]);
       },
     );
     // yDoc の更新通知
@@ -75,7 +75,7 @@ export class WSSharedDoc extends Doc implements Notification<Uint8Array> {
   /**
    * Handles a message of the y-websocket protocol. `origin` is the connection
    * it came from: replies go to its listener only, and what the message changes
-   * goes to all the others.
+   * in the document goes to all the others.
    *
    * Throws if the message is malformed.
    */
@@ -103,7 +103,7 @@ export class WSSharedDoc extends Doc implements Notification<Uint8Array> {
 
   /**
    * Calls `listener` with every message to send. Pass the connection as
-   * `origin` to leave out what it sent itself.
+   * `origin` to leave out the updates that it sent itself.
    */
   notify(listener: Listener<Uint8Array>, origin: unknown = null): Unsubscribe {
     this.listeners.set(listener, origin);
@@ -122,7 +122,7 @@ export class WSSharedDoc extends Doc implements Notification<Uint8Array> {
 
     removeAwarenessStates(this.awareness, [...clients], null);
     if (forgotten.length > 0) {
-      this.sendAwareness(forgotten, null);
+      this.sendAwareness(forgotten);
     }
   }
 
@@ -152,11 +152,16 @@ export class WSSharedDoc extends Doc implements Notification<Uint8Array> {
     }
   }
 
-  private sendAwareness(clients: number[], origin: unknown): void {
+  /**
+   * Awareness goes back to its sender, too. A y-websocket client that hears
+   * nothing for 30 seconds, not even its own awareness, closes the connection.
+   * Outgoing messages are free, and the client does not answer this one.
+   */
+  private sendAwareness(clients: number[]): void {
     const encoder = createTypedEncoder("awareness");
     writeVarUint8Array(encoder, encodeAwarenessUpdate(this.awareness, clients));
 
-    this.broadcast(toUint8Array(encoder), origin);
+    this.broadcast(toUint8Array(encoder), null);
   }
 
   private reply(message: Uint8Array, origin: unknown): void {

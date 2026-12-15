@@ -28,8 +28,17 @@ describe("awareness", () => {
       name: "bob",
     });
     expect(othersOf(bob)).toEqual(idsOf(alice));
-    // The sync messages and bob, but no echo of alice
-    expect(alice.received).toEqual(["step 1", "step 2", "awareness"]);
+  });
+
+  it("goes back to its sender, who would take silence for a dead connection", async () => {
+    const { clients } = await join({});
+    const [alice] = clients;
+    alice.received.length = 0;
+    // y-protocols renews the state every 15 seconds
+    alice.announce({});
+    await sleep(20);
+
+    expect(alice.received).toEqual(["awareness"]);
   });
 
   it("removes only the state of the connection that closes", async () => {
