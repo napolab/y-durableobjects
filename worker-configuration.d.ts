@@ -4,6 +4,11 @@
 declare namespace Cloudflare {
 	interface Env {
 		Y_DURABLE_OBJECTS: DurableObjectNamespace<import("./src/e2e/index").YDurableObjects>;
+		IMMEDIATE: DurableObjectNamespace<import("./src/e2e/index").ImmediateYDurableObjects>;
+		CUSTOM: DurableObjectNamespace<import("./src/e2e/index").CustomYDurableObjects>;
+		BARE: DurableObjectNamespace<import("./src/e2e/index").BareDurableObject>;
+		TRACED: DurableObjectNamespace<import("./src/e2e/index").TracedYDurableObjects>;
+		KEY_VALUE: DurableObjectNamespace<import("./src/e2e/index").KeyValueYDurableObjects>;
 	}
 }
 interface Env extends Cloudflare.Env {}

@@ -60,8 +60,7 @@ describe("YDurableObjects", () => {
 
     await runInDurableObject(stub, async (instance: InternalYDurableObject) => {
       const message = createYDocMessage();
-      const update = createSyncMessage(message);
-      await instance.updateYDoc(update.slice(0));
+      await instance.updateYDoc(message);
 
       const docState = await instance.getYDoc();
       expect(docState).toEqual(message);
@@ -74,11 +73,12 @@ describe("YDurableObjects", () => {
 
     await runInDurableObject(stub, async (instance: InternalYDurableObject) => {
       const roomId = "room1";
-      const client = await instance.createRoom(roomId);
+      instance.createRoom(roomId);
+      const [server] = Array.from(instance.sessions.keys());
 
       const message = createYDocMessage();
       const update = createSyncMessage(message);
-      await instance.webSocketMessage(client, update.slice(0).buffer);
+      await instance.webSocketMessage(server, update.slice(0).buffer);
 
       const docState = await instance.getYDoc();
       expect(docState).toEqual(message);
@@ -113,5 +113,13 @@ describe("YDurableObjects", () => {
 
       expect(instance.sessions.size).toBe(0);
     });
+  });
+
+  it("refuses a class with the key-value storage backend", async () => {
+    const stub = env.KEY_VALUE.get(env.KEY_VALUE.newUniqueId());
+
+    await expect(stub.fetch("http://localhost/rooms/room")).rejects.toThrow(
+      /new_sqlite_classes.*#migrating-from-v1/,
+    );
   });
 });

@@ -1,27 +1,27 @@
+import type { UpdateWriter, UpdateWriterOptions } from "./persistence";
 import type { WSSharedDoc } from "./remote";
-import type { YTransactionStorageImpl } from "./storage";
+import type { StorageLimits, UpdateStorage } from "./storage";
 
+/** The private parts of YDurableObjects that the tests look at. */
 export interface InternalYDurableObject {
   // private state
   doc: WSSharedDoc;
-  storage: YTransactionStorageImpl;
+  storage: Omit<UpdateStorage, "limits"> & { limits: StorageLimits };
+  writer: Omit<UpdateWriter, "options" | "pending" | "lastFlush"> & {
+    options: UpdateWriterOptions;
+    pending: Uint8Array[];
+    lastFlush: number | null;
+  };
   sessions: Map<WebSocket, () => void>;
-  awarenessClients: Set<number>;
 
   // private api
-
-  onStart(): Promise<void>;
   createRoom(roomId: string): WebSocket;
-
-  registerWebSocket(ws: WebSocket): void;
-  unregisterWebSocket(ws: WebSocket): void;
-  cleanup(): void;
 
   // public api
   fetch(request: Request): Promise<Response>;
-  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void;
-  webSocketError(ws: WebSocket): void;
-  webSocketClose(ws: WebSocket): void;
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void>;
+  webSocketError(ws: WebSocket): Promise<void>;
+  webSocketClose(ws: WebSocket): Promise<void>;
 
   getYDoc(): Promise<Uint8Array>;
   updateYDoc(update: Uint8Array): Promise<void>;
