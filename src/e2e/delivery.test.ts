@@ -1,7 +1,9 @@
 import { createEncoder, toUint8Array, writeVarUint } from "lib0/encoding";
+import { applyUpdate } from "yjs";
 
 import { TestClient } from "./client";
 import { sleep } from "./clock";
+import { createSyncMessage } from "./helper";
 import { TestRoom } from "./room";
 
 const frame = (...bytes: number[]) => new Uint8Array(bytes);
@@ -71,6 +73,20 @@ describe("delivery", () => {
     expect(bob.text).toBe("ab");
   });
 
+  it("does the same for a deletion that had to wait", async () => {
+    const room = new TestRoom();
+    const alice = await TestClient.connect(room.stub);
+    const bob = await TestClient.connect(room.stub);
+    const insertion = alice.edit((doc) => doc.getText("root").insert(0, "ab"));
+    const deletion = alice.edit((doc) => doc.getText("root").delete(0, 1));
+
+    await alice.sendUpdate(deletion);
+    applyUpdate(bob.doc, insertion);
+    expect(bob.text).toBe("ab");
+    await bob.sendUpdate(insertion);
+    expect(bob.text).toBe("b");
+  });
+
   it("sends an update of updateYDoc() to everyone", async () => {
     const room = new TestRoom();
     const alice = await TestClient.connect(room.stub);
@@ -89,6 +105,41 @@ describe("delivery", () => {
     await alice.close();
 
     expect(alice.closeCode).not.toBeNull();
+  });
+
+  it("blames nobody for a connection that a subclass has closed", async () => {
+    const room = new TestRoom();
+    const alice = await TestClient.connect(room.stub);
+    const bob = await TestClient.connect(room.stub);
+    const update = alice.edit((doc) => doc.getText("root").insert(0, "a"));
+    await room.run(async (instance) => {
+      const [first, second] = Array.from(instance.sessions.keys());
+      second.close(4000, "kicked");
+      await instance.webSocketMessage(
+        first,
+        createSyncMessage(update).slice().buffer,
+      );
+    });
+    await sleep(20);
+
+    expect(bob.closeCode).toBe(4000);
+    expect(alice.closeCode).toBeNull();
+    expect(await room.storedText()).toBe("a");
+  });
+
+  it("forgets the listener of a connection that ends", async () => {
+    const room = new TestRoom();
+    const alice = await TestClient.connect(room.stub);
+    await TestClient.connect(room.stub);
+    await alice.close();
+
+    await room.run(({ doc, sessions }) => {
+      expect(sessions.size).toBe(1);
+      const { listeners } = doc as unknown as {
+        listeners: Map<unknown, unknown>;
+      };
+      expect(listeners.size).toBe(1);
+    });
   });
 
   it("answers a ping without waking the Durable Object", async () => {
@@ -129,6 +180,7 @@ describe("delivery", () => {
       const mallory = await TestClient.connect(room.stub);
       await mallory.send(message);
       expect(mallory.closeCode).toBe(1007);
+      expect(mallory.closeReason).toBe("Invalid message");
 
       await alice.type("still here");
       expect(alice.closeCode).toBeNull();

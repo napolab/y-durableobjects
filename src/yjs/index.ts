@@ -126,7 +126,6 @@ export class YDurableObjects<T extends Env> extends DurableObject<
    * `encodeStateAsUpdate()`. It is saved when the promise resolves.
    */
   async updateYDoc(update: Uint8Array): Promise<void> {
-    this.assertWorking();
     assertRawUpdate(update);
 
     applyUpdate(this.doc, update);
@@ -191,7 +190,8 @@ export class YDurableObjects<T extends Env> extends DurableObject<
 
   private listen(ws: WebSocket): void {
     const unsubscribe = this.doc.notify((message) => {
-      // A closing connection is of no interest until its close event arrives.
+      // send() throws once this side has closed the connection, and the sender
+      // of the message would be blamed for that.
       if (ws.readyState === WebSocket.READY_STATE_OPEN) ws.send(message);
     }, ws);
     this.sessions.set(ws, unsubscribe);
@@ -214,10 +214,8 @@ export class YDurableObjects<T extends Env> extends DurableObject<
     setTimeout(() => {
       this.state.abort(message);
     }, 0);
-    for (const [ws, unsubscribe] of this.sessions) {
-      unsubscribe();
+    for (const ws of this.sessions.keys()) {
       ws.close(CLOSE.internalError, "The document could not be saved");
     }
-    this.sessions.clear();
   }
 }

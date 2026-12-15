@@ -74,9 +74,8 @@ export class AwarenessOwners {
     );
     for (const { client, clock } of owned) {
       this.owners.delete(client);
-      if (!meta.has(client)) {
-        meta.set(client, { clock, lastUpdated: Date.now() });
-      }
+      // The same as in memory, unless `ws` woke the Durable Object up.
+      meta.set(client, { clock, lastUpdated: Date.now() });
     }
 
     return owned.map(({ client }) => client);

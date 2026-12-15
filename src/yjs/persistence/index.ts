@@ -23,7 +23,6 @@ export class UpdateWriter {
   private pending: Uint8Array[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush: number | null = null;
-  private isSettling = false;
   private isStopped = false;
 
   constructor(options: UpdateWriterOptions) {
@@ -41,12 +40,9 @@ export class UpdateWriter {
     if (this.isStopped) return;
 
     this.pending.push(update);
-    // One event can produce several updates. Deciding once, after all of them,
-    // keeps that to one row.
-    if (this.isSettling) return;
-    this.isSettling = true;
+    // One event can produce several updates. Deciding after all of them keeps
+    // that to one row.
     queueMicrotask(() => {
-      this.isSettling = false;
       this.settle();
     });
   }
@@ -59,7 +55,8 @@ export class UpdateWriter {
     try {
       this.options.save(this.pending);
     } catch (error) {
-      this.stop();
+      this.isStopped = true;
+      this.pending = [];
       this.options.onError(error);
 
       return;
@@ -68,14 +65,8 @@ export class UpdateWriter {
     this.lastFlush = Date.now();
   }
 
-  stop(): void {
-    this.isStopped = true;
-    this.pending = [];
-    this.clearTimer();
-  }
-
   private settle(): void {
-    // Already written by a flush within the same event.
+    // Already written within the same event.
     if (this.pending.length === 0) return;
 
     const size = this.pending.reduce(

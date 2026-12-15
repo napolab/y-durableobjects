@@ -28,6 +28,6 @@ describe("createTypedEncoder", () => {
     const invalidType = "invalidType";
     expect(() =>
       createTypedEncoder(invalidType as keyof typeof messageType),
-    ).toThrowError();
+    ).toThrowError("Unsupported message type: invalidType");
   });
 });

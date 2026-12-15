@@ -24,6 +24,7 @@ export class TestClient {
   /** The kind of every message received, in order. */
   readonly received: (Received | string)[] = [];
   closeCode: number | null = null;
+  closeReason = "";
 
   private constructor(
     readonly ws: WebSocket,
@@ -44,8 +45,9 @@ export class TestClient {
         this.received.push(String(data));
       }
     });
-    ws.addEventListener("close", ({ code }) => {
+    ws.addEventListener("close", ({ code, reason }) => {
       this.closeCode = code;
+      this.closeReason = reason;
     });
     ws.accept();
     if (state !== undefined) this.announce(state);

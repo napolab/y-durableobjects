@@ -1,3 +1,4 @@
+import { equalityDeep } from "lib0/function";
 import { convertUpdateFormatV2ToV1 } from "yjs";
 
 import type { Doc } from "yjs";
@@ -27,7 +28,7 @@ export const onUnsavedUpdate = (
       [structs, nextStructs],
       [deletes, nextDeletes],
     ]) {
-      if (after !== null && !isEqual(before, after)) {
+      if (after !== null && !equalityDeep(before, after)) {
         listener(convertUpdateFormatV2ToV1(after));
       }
     }
@@ -35,8 +36,3 @@ export const onUnsavedUpdate = (
     deletes = nextDeletes;
   });
 };
-
-const isEqual = (a: Uint8Array | null, b: Uint8Array): boolean =>
-  a !== null &&
-  a.byteLength === b.byteLength &&
-  a.every((byte, index) => byte === b[index]);

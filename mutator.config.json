@@ -5,7 +5,6 @@
     "src/**/*.test.ts",
     "src/**/*.d.ts",
     "src/e2e/**",
-    "src/yjs/internal.ts",
-    "src/yjs/storage/type.ts"
+    "src/yjs/internal.ts"
   ]
 }

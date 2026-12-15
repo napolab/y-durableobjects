@@ -186,7 +186,11 @@ describe("UpdateWriter", () => {
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
     "refuses an interval of %d",
     (flushInterval) => {
-      expect(() => create(flushInterval)).toThrow(RangeError);
+      expect(() => create(flushInterval)).toThrow(
+        new RangeError(
+          `flushInterval must be a number of milliseconds, 0 or more. Received ${flushInterval}`,
+        ),
+      );
     },
   );
 });

@@ -89,6 +89,21 @@ describe("awareness", () => {
     expect(othersOf(carol)).toEqual([]);
   });
 
+  it("keeps the owner if a third client has news after that", async () => {
+    const { clients } = await join({}, {}, undefined, undefined);
+    const [alice, bob, carol, dave] = clients;
+    bob.awareness.states.delete(alice.doc.clientID);
+    bob.relay(alice.doc.clientID);
+    await sleep(20);
+    carol.awareness.states.set(alice.doc.clientID, {});
+    carol.awareness.meta.set(alice.doc.clientID, { clock: 9, lastUpdated: 0 });
+    carol.relay(alice.doc.clientID);
+    await sleep(20);
+    await carol.close();
+
+    expect(othersOf(dave)).toEqual(idsOf(alice, bob));
+  });
+
   it("leaves the state of a client that reconnects before the old connection is gone", async () => {
     const { room, clients } = await join({}, {});
     const [alice, bob] = clients;
@@ -105,6 +120,8 @@ describe("awareness", () => {
     await sleep(20);
 
     expect(othersOf(alice)).toEqual(idsOf(again));
+    const carol = await TestClient.connect(room.stub);
+    expect(othersOf(carol)).toEqual(idsOf(alice, again));
   });
 
   describe("after hibernation", () => {
@@ -164,6 +181,24 @@ describe("awareness", () => {
       await bob.close();
 
       expect(othersOf(alice)).toEqual([]);
+    });
+
+    it("still knows every state of a connection that renews one of them", async () => {
+      const { room, clients } = await join({}, undefined);
+      const [alice, bob] = clients;
+      // A second state, such as that of another tab
+      alice.awareness.states.set(7, {});
+      alice.awareness.meta.set(7, { clock: 1, lastUpdated: 0 });
+      alice.relay(7);
+      await sleep(20);
+      await room.hibernate();
+      alice.announce({});
+      await sleep(20);
+      await room.hibernate();
+      expect(bob.others).toHaveLength(2);
+      await alice.close();
+
+      expect(othersOf(bob)).toEqual([]);
     });
 
     it("leaves a state with its owner when another client sends it back", async () => {

@@ -66,6 +66,17 @@ describe("WSSharedDoc", () => {
     });
   });
 
+  it("names the sync message type that it does not know", () => {
+    expect(() => {
+      doc.update(new Uint8Array([messageType.sync, 9, 0]));
+    }).toThrow("Unknown sync message type: 9");
+  });
+
+  it("collects garbage unless told otherwise", () => {
+    expect(new WSSharedDoc().gc).toBe(true);
+    expect(new WSSharedDoc(false).gc).toBe(false);
+  });
+
   describe("Event Notification", () => {
     it("should add and remove listeners correctly", () => {
       const anotherListener = vi.fn();

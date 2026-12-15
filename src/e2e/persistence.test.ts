@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Doc, encodeStateAsUpdate } from "yjs";
+import { applyUpdate, Doc, encodeStateAsUpdate } from "yjs";
 
 import { TestClient } from "./client";
 import { FakeClock, sleep } from "./clock";
@@ -256,6 +256,42 @@ describe("persistence", () => {
     expect((await room.stored()).store.pendingDs).toBeNull();
   });
 
+  it("takes a deletion that looks like the start of such a message", async () => {
+    // [type 0, number of clients, length 3, payload] as a sync message
+    const doc = new Doc();
+    doc.clientID = 3;
+    doc.getText("root").insert(0, "a");
+    const room = new TestRoom();
+    await room.stub.updateYDoc(encodeStateAsUpdate(doc));
+    const deletion = new Promise<Uint8Array>((resolve) => {
+      doc.on("update", resolve);
+    });
+    doc.getText("root").delete(0, 1);
+    expect(Array.from(await deletion)).toEqual([0, 1, 3, 1, 0, 1]);
+    await room.stub.updateYDoc(await deletion);
+
+    expect(await room.storedText()).toBe("");
+  });
+
+  it("takes a deletion that contains such a message", async () => {
+    const source = new Doc();
+    for (const client of [9, 5, 4]) {
+      const doc = new Doc();
+      doc.clientID = client;
+      doc.getText("root").insert(0, "a");
+      applyUpdate(source, encodeStateAsUpdate(doc));
+    }
+    const room = new TestRoom();
+    await room.stub.updateYDoc(encodeStateAsUpdate(source));
+    const deletion = new Promise<Uint8Array>((resolve) => {
+      source.on("update", resolve);
+    });
+    source.getText("root").delete(0, 3);
+    await room.stub.updateYDoc(await deletion);
+
+    expect(await room.storedText()).toBe("");
+  });
+
   it("saves every update at once with an interval of 0", async () => {
     const room = new TestRoom("IMMEDIATE");
     const alice = await TestClient.connect(room.stub);
@@ -329,6 +365,7 @@ describe("persistence", () => {
       await alice.type("lost");
 
       expect([alice.closeCode, bob.closeCode]).toEqual([1011, 1011]);
+      expect(alice.closeReason).toBe("The document could not be saved");
       expect(await room.run((instance) => instance.doc === first)).toBe(false);
       await expectRecovery(room, alice);
     });
@@ -362,7 +399,10 @@ describe("persistence", () => {
           "the disk is full",
         );
         // Until the instance is gone, it does nothing more.
-        await expect(instance.getYDoc()).rejects.toThrow("the disk is full");
+        await expect(instance.getYDoc()).rejects.toMatchObject({
+          message: expect.stringContaining("the disk is full") as string,
+          cause: expect.any(Error) as Error,
+        });
         await expect(instance.updateYDoc(createUpdate("!"))).rejects.toThrow(
           "the disk is full",
         );

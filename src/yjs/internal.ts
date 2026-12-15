@@ -25,4 +25,8 @@ export interface InternalYDurableObject {
 
   getYDoc(): Promise<Uint8Array>;
   updateYDoc(update: Uint8Array): Promise<void>;
+
+  // protected api
+  unregisterWebSocket(ws: WebSocket): Promise<void>;
+  cleanup(): Promise<void>;
 }
