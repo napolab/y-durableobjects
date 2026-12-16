@@ -24,6 +24,9 @@ importers:
       '@cloudflare/vitest-plugin':
         specifier: 1.11.3
         version: 1.11.3(@types/node@22.14.1)(vitest@5.1.2(@types/node@22.14.1)(vite@8.4.3(@types/node@22.14.1)(esbuild@0.25.2)))
+      '@cloudflare/workers-types':
+        specifier: ^5.20261208.1
+        version: 5.20261210.1
       '@eslint/compat':
         specifier: ^1.2.8
         version: 1.2.8(eslint@9.24.0)

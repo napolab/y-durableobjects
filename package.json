@@ -90,6 +90,7 @@
   "devDependencies": {
     "@changesets/cli": "^2.29.2",
     "@cloudflare/vitest-plugin": "1.11.3",
+    "@cloudflare/workers-types": "^5.20261208.1",
     "@eslint/compat": "^1.2.8",
     "@eslint/eslintrc": "^3.3.1",
     "@eslint/js": "^9.24.0",
