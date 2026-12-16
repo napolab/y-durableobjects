@@ -14,6 +14,16 @@ type Env = {
 
 const app = new Hono<Env>();
 
+// The migration in the README
+app.use("/migrated/:id", async (c, next) => {
+  const { V1: v1, Y_DURABLE_OBJECTS: v2 } = c.env;
+  const name = c.req.param("id");
+  const doc = await v1.get(v1.idFromName(name)).getYDoc();
+  await v2.get(v2.idFromName(name)).updateYDoc(doc);
+
+  await next();
+});
+
 const route = app
   .route(
     "/shorthand",
@@ -22,6 +32,10 @@ const route = app
   .route(
     "/immediate",
     yRoute<Env>((env) => env.IMMEDIATE),
+  )
+  .route(
+    "/migrated",
+    yRoute<Env>((env) => env.Y_DURABLE_OBJECTS),
   )
   .get("/rooms/:id", upgrade(), async (c) => {
     const roomId = c.req.param("id");
@@ -69,6 +83,7 @@ const route = app
 export default route;
 export type AppType = typeof route;
 export { YDurableObjects };
+export { YDurableObjects as V1YDurableObjects } from "../v1";
 export {
   BareDurableObject,
   CustomYDurableObjects,

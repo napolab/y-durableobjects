@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Build and Development
 
-- `pnpm build` - Build the library using tsup
+- `pnpm build` - Build the library using tsdown. This also writes `exports` in `package.json`, from the entries in `tsdown.config.ts`
 - `pnpm typecheck` - Run TypeScript type checking
 - `pnpm typegen` - Generate the types of the bindings into `.cloudflare/types` with the Cloudflare CLI (`cf`). `pnpm typecheck` and `pnpm lint` run it first
 - `pnpm lint` - Run all linters (ESLint and Prettier)
@@ -102,7 +102,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
    - Code must be compatible with Workers runtime
    - Uses Cloudflare-specific APIs (DurableObject, WebSocketPair)
-   - External imports marked in tsup config: `hono`, `/cloudflare:/`
+   - Dependencies and `cloudflare:*` stay external. Only v1 is bundled, for `y-durableobjects/v1`
 
 2. **TypeScript Strict Mode**
 

@@ -16,6 +16,7 @@ const worker = defineWorker({
     TracedYDurableObjects: exports.durableObject({ storage: "sqlite" }),
     // The backend that v2 refuses to run on
     KeyValueYDurableObjects: exports.durableObject({ storage: "legacy-kv" }),
+    V1YDurableObjects: exports.durableObject({ storage: "legacy-kv" }),
   },
 });
 
@@ -46,6 +47,10 @@ export default defineConfig({
       KEY_VALUE: bindings.durableObject({
         worker,
         exportName: "KeyValueYDurableObjects",
+      }),
+      V1: bindings.durableObject({
+        worker,
+        exportName: "V1YDurableObjects",
       }),
     },
   },

@@ -32,11 +32,13 @@ There is no way back to v1 for rooms that were edited after that. Tell the user 
 
 ## From `new_classes`
 
-1. Install both versions.
+1. Update the package. Since 2.1.0 it contains the last release of v1 as `y-durableobjects/v1`.
 
    ```bash
-   npm install y-durableobjects@2 y-durableobjects-v1@npm:y-durableobjects@1
+   npm install y-durableobjects@^2.1.0
    ```
+
+   If the project has v1 under another name, such as `y-durableobjects-v1`, import it from `y-durableobjects/v1` and uninstall that package.
 
 2. Add a new class in a new migration. The old class keeps its name, and gets another binding.
 
@@ -66,7 +68,7 @@ There is no way back to v1 for rooms that were edited after that. Tell the user 
      YDurableObjects as YDurableObjectsV2,
      yRoute,
    } from "y-durableobjects";
-   import { YDurableObjects } from "y-durableobjects-v1";
+   import { YDurableObjects } from "y-durableobjects/v1";
 
    type Env = {
      Bindings: {
@@ -116,7 +118,7 @@ There is no way back to v1 for rooms that were edited after that. Tell the user 
 
 4. Copy the rooms that nobody opens. Cloudflare does not list the names of rooms, so take them from your own data and call `copyRoom()` for each, for example in a protected route. The old rooms are billed while this runs, as v1 keeps a timer.
 
-5. When **all** rooms are copied, remove the middleware, the binding, the export and the package of v1. A new migration with `deleted_classes = ["YDurableObjects"]` deletes the old documents for good. Let the user decide when to deploy that.
+5. When **all** rooms are copied, remove the middleware, and the binding, the import and the export of v1. A new migration with `deleted_classes = ["YDurableObjects"]` deletes the old documents for good. Let the user decide when to deploy that.
 
 ## Check before production
 
