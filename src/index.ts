@@ -6,7 +6,16 @@ import { upgrade } from "./middleware";
 import type { YDurableObjectsAppType } from "./yjs";
 import type { Env } from "hono";
 
-type Selector<E extends Env> = (c: E["Bindings"]) => DurableObjectNamespace;
+/**
+ * The namespace of any Durable Object class, or of none. This is not a
+ * `DurableObjectNamespace<...>`, because that type is invariant: no type
+ * argument accepts all classes.
+ */
+type AnyDurableObjectNamespace = Pick<DurableObjectNamespace, "idFromName"> & {
+  get(id: DurableObjectId): Pick<DurableObjectStub, "fetch">;
+};
+
+type Selector<E extends Env> = (c: E["Bindings"]) => AnyDurableObjectNamespace;
 
 export const yRoute = <E extends Env>(selector: Selector<E>) => {
   // One app per call: on a shared one, the first selector answers every route
