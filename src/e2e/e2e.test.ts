@@ -29,6 +29,29 @@ describe("yRoute Shorthand", () => {
     await expect(res.text()).resolves.toBe("Expected websocket");
   });
 
+  it.each([
+    { path: "shorthand", expected: { Y_DURABLE_OBJECTS: 1, IMMEDIATE: 0 } },
+    { path: "immediate", expected: { Y_DURABLE_OBJECTS: 0, IMMEDIATE: 1 } },
+  ])(
+    "should connect /$path to the Durable Object of its own selector",
+    async ({ path, expected }) => {
+      const res = await SELF.fetch(`http://localhost/${path}/two-routes`, {
+        headers: { Upgrade: "websocket" },
+      });
+      expect(res.status).toBe(101);
+
+      const countConnections = (namespace: keyof typeof expected) =>
+        runInDurableObject(
+          env[namespace].get(env[namespace].idFromName("two-routes")),
+          (_, state) => state.getWebSockets().length,
+        );
+      expect({
+        Y_DURABLE_OBJECTS: await countConnections("Y_DURABLE_OBJECTS"),
+        IMMEDIATE: await countConnections("IMMEDIATE"),
+      }).toEqual(expected);
+    },
+  );
+
   // eslint-disable-next-line vitest/expect-expect
   it("should verify the typing of the shorthand route", () => {
     const client = hc<AppType>("http://localhost", {
@@ -36,6 +59,9 @@ describe("yRoute Shorthand", () => {
     });
 
     expectTypeOf(client.shorthand[":id"].$ws).toEqualTypeOf<
+      (args?: { param: { id: string } } | undefined) => WebSocket
+    >();
+    expectTypeOf(client.immediate[":id"].$ws).toEqualTypeOf<
       (args?: { param: { id: string } } | undefined) => WebSocket
     >();
   });
