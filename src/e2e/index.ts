@@ -20,6 +20,11 @@ const route = app
     "/shorthand",
     yRoute<Env>((env) => env.Y_DURABLE_OBJECTS),
   )
+  .route(
+    "/immediate",
+    // The selector does not accept a namespace with a class in its type yet
+    yRoute<Env>((env) => env.IMMEDIATE as unknown as DurableObjectNamespace),
+  )
   .get("/rooms/:id", upgrade(), async (c) => {
     const roomId = c.req.param("id");
     const id = c.env.Y_DURABLE_OBJECTS.idFromName(roomId);

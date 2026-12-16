@@ -6,11 +6,12 @@ import { upgrade } from "./middleware";
 import type { YDurableObjectsAppType } from "./yjs";
 import type { Env } from "hono";
 
-const app = new Hono();
-
 type Selector<E extends Env> = (c: E["Bindings"]) => DurableObjectNamespace;
 
 export const yRoute = <E extends Env>(selector: Selector<E>) => {
+  // One app per call: on a shared one, the first selector answers every route
+  const app = new Hono();
+
   const route = app.get("/:id", upgrade(), async (c) => {
     const obj = selector(c.env as E["Bindings"]);
     const stub = obj.get(obj.idFromName(c.req.param("id")));
