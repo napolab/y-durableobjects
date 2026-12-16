@@ -75,6 +75,9 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Check that package.json has the exports of the build
+        run: git diff --exit-code package.json
+
       - name: Publint
         run: pnpm run publint
 

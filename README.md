@@ -388,10 +388,10 @@ Update the package. v2 takes over the document that v1 saved when a room is open
 
 Cloudflare cannot convert a key-value class in place. Run both versions side by side, and copy each room when somebody opens it.
 
-1. Install v1 under another name.
+1. Update the package. It contains the last release of v1 as `y-durableobjects/v1`.
 
    ```bash
-   npm install y-durableobjects@2 y-durableobjects-v1@npm:y-durableobjects@1
+   npm install y-durableobjects@^2.1.0
    ```
 
 2. Add a new class and leave the old one as it is. Do not change migrations that are already deployed.
@@ -417,7 +417,7 @@ Cloudflare cannot convert a key-value class in place. Run both versions side by 
    ```typescript
    import { Hono } from "hono";
    import { YDurableObjects as Room, yRoute } from "y-durableobjects";
-   import { YDurableObjects } from "y-durableobjects-v1";
+   import { YDurableObjects } from "y-durableobjects/v1";
 
    type Env = {
      Bindings: {
