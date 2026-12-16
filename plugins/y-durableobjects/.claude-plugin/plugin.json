@@ -1,0 +1,12 @@
+{
+  "name": "y-durableobjects",
+  "description": "Set up y-durableobjects, migrate it from v1 to v2, and keep its Cloudflare bill low",
+  "author": {
+    "name": "napolab",
+    "url": "https://github.com/napolab"
+  },
+  "homepage": "https://github.com/napolab/y-durableobjects#agent-skills",
+  "repository": "https://github.com/napolab/y-durableobjects",
+  "license": "MIT",
+  "keywords": ["yjs", "cloudflare", "durable-objects", "hono", "collaboration"]
+}

@@ -41,6 +41,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - A new rule needs an `isBroken("...")` switch, and a new property a row in `EXPECTED` of `spec/check-sensitivity.mjs`
 - Simulation samples random runs. It finds counterexamples but proves nothing; `spec:verify` is exhaustive only within the bounds of its instances
 
+### Agent Skills for Users
+
+- `plugins/y-durableobjects/skills/` holds skills for people who use this library, `.claude-plugin/marketplace.json` offers them as a Claude Code plugin. Update them together with the README when the public API or the cost changes
+- `claude plugin validate .` checks the manifests. `version` is left out on purpose: users then get every commit, while a fixed version would keep them on an old copy
+- Keep `skills-lock.json`: because of it, `npx skills add` does not offer the skills of `.claude/skills/` to users
+
 ### Release Process
 
 - `pnpm release` - Publish packages using changesets
