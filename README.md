@@ -92,12 +92,20 @@ A longer interval costs less and risks more. `0` saves every edit at once:
 ```typescript
 import { YDurableObjects } from "y-durableobjects";
 
+type Env = {
+  Bindings: {
+    Y_DURABLE_OBJECTS: DurableObjectNamespace<Room>;
+  };
+};
+
 export class Room extends YDurableObjects<Env> {
   constructor(state: DurableObjectState, env: Env["Bindings"]) {
     super(state, env, { flushInterval: 0 });
   }
 }
 ```
+
+`Env` is the type that Hono takes, with your bindings under `Bindings`. The `Env` that `wrangler types` generates has the bindings at the top level, so it does not fit here.
 
 ### Keepalive
 
@@ -133,11 +141,11 @@ export { YDurableObjects };
 
 ### Without the shorthand
 
-The following example demonstrates how to integrate Hono RPC with `y-durableobjects`. Note that WebSocket connections must be handled via fetch due to the current limitations of JS RPC (see [Cloudflare issue](https://github.com/cloudflare/workerd/issues/2319)):
+The following example connects to the Durable Object without `yRoute()`. A room accepts connections at `GET /rooms/:roomId`. Note that WebSocket connections must be handled via fetch due to the current limitations of JS RPC (see [Cloudflare issue](https://github.com/cloudflare/workerd/issues/2319)):
 
 ```typescript
 import { Hono } from "hono";
-import { YDurableObjects, type YDurableObjectsAppType } from "y-durableobjects";
+import { YDurableObjects } from "y-durableobjects";
 import { upgrade } from "y-durableobjects/helpers/upgrade";
 
 type Bindings = {
@@ -149,29 +157,18 @@ type Env = {
 };
 
 const app = new Hono<Env>();
-app.get("/editor/:id", upgrade(), async (c) => {
-  const id = c.env.Y_DURABLE_OBJECTS.idFromName(c.req.param("id"));
-  const stub = c.env.Y_DURABLE_OBJECTS.get(id);
-
-  const url = new URL("/", c.req.url);
-  const client = hc<YDurableObjectsAppType>(url.toString(), {
-    fetch: stub.fetch.bind(stub),
-  });
-
-  const res = await client.rooms[":id"].$get(
-    { param: { id: c.req.param("id") } },
-    { init: { headers: c.req.raw.headers } },
+const route = app.get("/editor/:id", upgrade(), (c) => {
+  const roomId = c.req.param("id");
+  const stub = c.env.Y_DURABLE_OBJECTS.get(
+    c.env.Y_DURABLE_OBJECTS.idFromName(roomId),
   );
+  const url = new URL(`/rooms/${encodeURIComponent(roomId)}`, c.req.url);
 
-  return new Response(null, {
-    webSocket: res.webSocket,
-    status: res.status,
-    statusText: res.statusText,
-  });
+  return stub.fetch(new Request(url, c.req.raw));
 });
 
-export default app;
-export type AppType = typeof app;
+export default route;
+export type AppType = typeof route;
 export { YDurableObjects };
 ```
 
@@ -261,6 +258,12 @@ Example:
 ```typescript
 import { YDurableObjects } from "y-durableobjects";
 
+type Env = {
+  Bindings: {
+    Y_DURABLE_OBJECTS: DurableObjectNamespace<CustomDurableObject>;
+  };
+};
+
 export class CustomDurableObject extends YDurableObjects<Env> {
   async setTitle(title: string) {
     this.doc.getMap("meta").set("title", title);
@@ -306,7 +309,7 @@ export { YDurableObjects };
 
 ```typescript
 import { Hono } from "hono";
-import { YDurableObjects, YDurableObjectsAppType } from "y-durableobjects";
+import { YDurableObjects } from "y-durableobjects";
 import { upgrade } from "y-durableobjects/helpers/upgrade";
 
 type Bindings = {
@@ -318,29 +321,18 @@ type Env = {
 };
 
 const app = new Hono<Env>();
-app.get("/editor/:id", upgrade(), async (c) => {
-  const id = c.env.Y_DURABLE_OBJECTS.idFromName(c.req.param("id"));
-  const stub = c.env.Y_DURABLE_OBJECTS.get(id);
-
-  const url = new URL("/", c.req.url);
-  const client = hc<YDurableObjectsAppType>(url, {
-    fetch: stub.fetch.bind(stub),
-  });
-
-  const res = await client.rooms[":id"].$get(
-    { param: { id: c.req.param("id") } },
-    { init: { headers: c.req.raw.headers } },
+const route = app.get("/editor/:id", upgrade(), (c) => {
+  const roomId = c.req.param("id");
+  const stub = c.env.Y_DURABLE_OBJECTS.get(
+    c.env.Y_DURABLE_OBJECTS.idFromName(roomId),
   );
+  const url = new URL(`/rooms/${encodeURIComponent(roomId)}`, c.req.url);
 
-  return new Response(null, {
-    webSocket: res.webSocket,
-    status: res.status,
-    statusText: res.statusText,
-  });
+  return stub.fetch(new Request(url, c.req.raw));
 });
 
-export default app;
-export type AppType = typeof app;
+export default route;
+export type AppType = typeof route;
 export { YDurableObjects };
 ```
 
@@ -409,6 +401,13 @@ Cloudflare cannot convert a key-value class in place. Run both versions side by 
    import { Hono } from "hono";
    import { YDurableObjects as Room, yRoute } from "y-durableobjects";
    import { YDurableObjects } from "y-durableobjects-v1";
+
+   type Env = {
+     Bindings: {
+       V1_DURABLE_OBJECTS: DurableObjectNamespace<YDurableObjects<Env>>;
+       Y_DURABLE_OBJECTS: DurableObjectNamespace<Room<Env>>;
+     };
+   };
 
    const app = new Hono<Env>();
 
