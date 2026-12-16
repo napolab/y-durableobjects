@@ -67,6 +67,21 @@ type = "durable-object"
 storage = "sqlite"
 ```
 
+## Agent skills
+
+This repository is also a plugin marketplace for [Claude Code](https://code.claude.com/docs/en/plugin-marketplaces). The plugin teaches Claude how to set up this library, migrate from v1 to v2, and keep the bill low:
+
+```bash
+claude plugin marketplace add napolab/y-durableobjects
+claude plugin install y-durableobjects@y-durableobjects
+```
+
+For other agents, install the same skills with [`skills`](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add napolab/y-durableobjects
+```
+
 ## Cost
 
 v2 is built to keep the bill of Cloudflare low. Rows written are the expensive part of storage ($1.00 per million, whatever their size), and a Durable Object is billed for its duration only while it cannot hibernate.

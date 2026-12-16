@@ -1,0 +1,15 @@
+{
+  "name": "y-durableobjects",
+  "description": "Agent skills for users of the y-durableobjects library",
+  "owner": {
+    "name": "napolab",
+    "url": "https://github.com/napolab"
+  },
+  "plugins": [
+    {
+      "name": "y-durableobjects",
+      "source": "./plugins/y-durableobjects",
+      "description": "Set up y-durableobjects, migrate it from v1 to v2, and keep its Cloudflare bill low"
+    }
+  ]
+}
