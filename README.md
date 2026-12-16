@@ -102,7 +102,9 @@ An edit that follows a pause is saved at once. The edits after it are collected 
 
 If the Durable Object crashes, the edits of the last `flushInterval` can be lost. They come back when a client that has them reconnects. Nothing is at risk when the last client leaves or after `updateYDoc()`: both save before they finish.
 
-A longer interval costs less and risks more. `0` saves every edit at once:
+A longer interval writes fewer rows and risks more. It saves money only in rooms that are edited more than about once a second. With slower edits it can cost more, because the timer that waits to save keeps the Durable Object awake, and a second of that costs about as much as 1.5 rows. These are estimates from the prices of Cloudflare, not from a bill. Keep the default unless you know how your rooms are edited.
+
+`0` saves every edit at once:
 
 ```typescript
 import { YDurableObjects } from "y-durableobjects";
