@@ -35,7 +35,10 @@ export const yRoute = <E extends Env>(selector: Selector<E>) => {
   return route;
 };
 
-export { YDurableObjects, type YDurableObjectsAppType } from "./yjs";
+export {
+  YDurableObjects,
+  type YDurableObjectsAppType,
+  type YDurableObjectsOptions,
+} from "./yjs";
 export type YRoute = ReturnType<typeof yRoute>;
-export type { YTransactionStorage } from "./yjs/storage";
 export { type RemoteDoc, WSSharedDoc } from "./yjs/remote";

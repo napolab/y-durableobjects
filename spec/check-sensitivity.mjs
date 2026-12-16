@@ -46,6 +46,7 @@ const EXPECTED = [
   ["waking restores the awareness states", "everyCursorIsShown"],
   ["a reply goes to the requester only", "deliveryIsTargeted"],
   ["no echo to the sender", "deliveryIsTargeted"],
+  ["awareness goes back to its sender", "awarenessReachesEveryone"],
   ["only a full tail is compacted", "compactionIsRare"],
   ["an interval of 0 writes at once", "zeroIntervalNeverWaits", "immediate"],
 ];

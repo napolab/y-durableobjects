@@ -16,6 +16,21 @@ module coalescing {
 
   val rows = world.bill.tailRows + world.bill.compactionRows
 
+  /// Clients that type, come and go, without the calls to updateYDoc() that make up half of `step`.
+  /// export-traces.mjs samples this one too, because a timer that fires is rare otherwise.
+  action editingStep = any {
+    { nondet client = Set("alice", "bob", "carol").oneOf()
+      nondet writeOk = Set(true, false).oneOf()
+      any { connect(client, writeOk), edit(client, writeOk), disconnect(client, writeOk) } },
+    { nondet client = Set("alice", "bob", "carol").oneOf()
+      nondet writeOk = Set(true, false).oneOf()
+      any { edit(client, writeOk), announce(client) } },
+    { nondet writeOk = Set(true, false).oneOf()
+      fireTimer(writeOk) },
+    hibernate,
+    tick,
+  }
+
   run idleRoomWritesNothingTest =
     init.then(connect("alice", true)).then(announce("alice")).then(tick)
       .then(disconnect("alice", true))

@@ -33,6 +33,7 @@ describe("Room Creation API", () => {
     });
 
     expect(response.status).toBe(101);
+    expect(response.statusText).toBe("Switching Protocols");
     expect(response.webSocket).toBe(mockWebSocket);
     expect(service.createRoom).toHaveBeenCalledWith("testRoom");
   });

@@ -8,6 +8,7 @@
     "lib": ["ESNext"],
     "types": ["@cloudflare/vitest-plugin/types", "vitest/globals"],
     "noEmit": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "forceConsistentCasingInFileNames": true

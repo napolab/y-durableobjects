@@ -1,115 +1,146 @@
-import { Doc, applyUpdate, encodeStateAsUpdate } from "yjs";
+import { mergeUpdates } from "yjs";
 
-import { storageKey } from "./storage-key";
-
-import type { TransactionStorage } from "./type";
-
-export interface YTransactionStorage {
-  getYDoc(): Promise<Doc>;
-  storeUpdate(update: Uint8Array): Promise<void>;
-  commit(): Promise<void>;
-}
-
-type Options = {
-  /**
-   * @description default is 10KB
-   * @default 10 * 1024 * 1
-   */
-  maxBytes?: number;
-  /**
-   * @description default is 500 snapshot
-   * @default 500
-   */
-  maxUpdates?: number;
+export type StorageLimits = {
+  /** The tail row is compacted into the snapshot when it exceeds this size. */
+  tailBytes: number;
+  /** The size of one snapshot row. */
+  rowBytes: number;
 };
 
-export class YTransactionStorageImpl implements YTransactionStorage {
-  private readonly MAX_BYTES: number;
-  private readonly MAX_UPDATES: number;
+const DEFAULT_LIMITS: StorageLimits = {
+  tailBytes: 256 * 1024,
+  // Cloudflare documents a limit of 8 MB per row, but workerd releases of 2025
+  // reject more than 2 MiB.
+  rowBytes: 2_000_000,
+};
+
+const MIGRATION_URL =
+  "https://github.com/napolab/y-durableobjects#migrating-from-v1";
+
+export const assertSqlite = (storage: DurableObjectStorage): void => {
+  try {
+    void storage.sql.databaseSize;
+  } catch (cause) {
+    throw new Error(
+      `y-durableobjects v2 needs a Durable Object class with the SQLite storage backend, declared in "new_sqlite_classes". An existing key-value class cannot be converted: ${MIGRATION_URL}`,
+      { cause },
+    );
+  }
+};
+
+/** The snapshot takes the rows from 1 on. */
+const TAIL_ID = 0;
+
+type Row = { id: number; data: ArrayBuffer };
+
+/**
+ * Keeps a document in as few row writes as possible, because Cloudflare bills
+ * rows and not bytes.
+ *
+ * - The tail row holds recent updates merged into one. Saving overwrites it,
+ *   which is one row however large it is.
+ * - The snapshot rows hold the whole document, cut into pieces. They are
+ *   rewritten only when the tail has grown past its limit.
+ *
+ * There is no AUTOINCREMENT, index or version table: each would add billed rows.
+ */
+export class UpdateStorage {
+  private readonly limits: StorageLimits;
+  private tail: Uint8Array | null = null;
 
   constructor(
-    private readonly storage: TransactionStorage,
-    options?: Options,
+    private readonly storage: DurableObjectStorage,
+    limits: Partial<StorageLimits> = {},
   ) {
-    this.MAX_BYTES = options?.maxBytes ?? 10 * 1024;
-    if (this.MAX_BYTES > 128 * 1024) {
-      // https://developers.cloudflare.com/durable-objects/platform/limits/
-      throw new Error("maxBytes must be less than 128KB");
-    }
-
-    this.MAX_UPDATES = options?.maxUpdates ?? 500;
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
   }
 
-  async getYDoc(): Promise<Doc> {
-    const snapshot = await this.storage.get<Uint8Array>(
-      storageKey({ type: "state", name: "doc" }),
-    );
-    const data = await this.storage.list<Uint8Array>({
-      prefix: storageKey({ type: "update" }),
-    });
+  /** Returns the saved updates. Call it once, before the first `save()`. */
+  load(): Uint8Array[] {
+    if (!this.hasTable()) return [];
 
-    const updates: Uint8Array[] = Array.from(data.values());
-    const doc = new Doc();
-
-    doc.transact(() => {
-      if (snapshot) {
-        applyUpdate(doc, snapshot);
-      }
-      for (const update of updates) {
-        applyUpdate(doc, update);
-      }
-    });
-
-    return doc;
-  }
-
-  storeUpdate(update: Uint8Array): Promise<void> {
-    return this.storage.transaction(async (tx) => {
-      const bytes =
-        (await tx.get<number>(storageKey({ type: "state", name: "bytes" }))) ??
-        0;
-      const count =
-        (await tx.get<number>(storageKey({ type: "state", name: "count" }))) ??
-        0;
-
-      const updateBytes = bytes + update.byteLength;
-      const updateCount = count + 1;
-
-      if (updateBytes > this.MAX_BYTES || updateCount > this.MAX_UPDATES) {
-        const doc = await this.getYDoc();
-        applyUpdate(doc, update);
-
-        await this._commit(doc, tx);
+    const snapshot: Uint8Array[] = [];
+    for (const { id, data } of this.storage.sql.exec<Row>(
+      "SELECT id, data FROM updates ORDER BY id",
+    )) {
+      if (id === TAIL_ID) {
+        this.tail = new Uint8Array(data);
       } else {
-        await tx.put(storageKey({ type: "state", name: "bytes" }), updateBytes);
-        await tx.put(storageKey({ type: "state", name: "count" }), updateCount);
-        await tx.put(storageKey({ type: "update", name: updateCount }), update);
+        snapshot.push(new Uint8Array(data));
       }
-    });
-  }
-
-  private async _commit(doc: Doc, tx: Omit<TransactionStorage, "transaction">) {
-    const data = await tx.list<Uint8Array>({
-      prefix: storageKey({ type: "update" }),
-    });
-
-    for (const update of data.values()) {
-      applyUpdate(doc, update);
     }
 
-    const update = encodeStateAsUpdate(doc);
-
-    await tx.delete(Array.from(data.keys()));
-    await tx.put(storageKey({ type: "state", name: "bytes" }), 0);
-    await tx.put(storageKey({ type: "state", name: "count" }), 0);
-    await tx.put(storageKey({ type: "state", name: "doc" }), update);
+    return [
+      ...(snapshot.length > 0 ? [concat(snapshot)] : []),
+      ...(this.tail === null ? [] : [this.tail]),
+    ];
   }
 
-  async commit(): Promise<void> {
-    const doc = await this.getYDoc();
+  /**
+   * Saves `updates` in one transaction. `encodeDocument` returns the whole
+   * document, with `updates` applied. It is called only to compact.
+   */
+  save(updates: readonly Uint8Array[], encodeDocument: () => Uint8Array): void {
+    const tail = mergeUpdates(
+      this.tail === null ? [...updates] : [this.tail, ...updates],
+    );
+    const isFull = tail.byteLength > this.limits.tailBytes;
 
-    return this.storage.transaction(async (tx) => {
-      await this._commit(doc, tx);
+    this.storage.transactionSync(() => {
+      // A room that is opened but never edited does not pay for the table.
+      this.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY, data BLOB NOT NULL)",
+      );
+      if (isFull) {
+        this.writeSnapshot(encodeDocument());
+      } else {
+        this.writeRow(TAIL_ID, tail);
+      }
     });
+    this.tail = isFull ? null : tail;
+  }
+
+  private hasTable(): boolean {
+    const tables = this.storage.sql.exec(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'updates'",
+    );
+
+    return tables.toArray().length > 0;
+  }
+
+  private writeSnapshot(document: Uint8Array): void {
+    const { rowBytes } = this.limits;
+    const rows = Math.ceil(document.byteLength / rowBytes);
+    for (let row = 0; row < rows; row++) {
+      this.writeRow(
+        row + 1,
+        document.slice(row * rowBytes, (row + 1) * rowBytes),
+      );
+    }
+    this.storage.sql.exec(
+      "DELETE FROM updates WHERE id = ? OR id > ?",
+      TAIL_ID,
+      rows,
+    );
+  }
+
+  private writeRow(id: number, data: Uint8Array): void {
+    this.storage.sql.exec(
+      "INSERT INTO updates (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data",
+      id,
+      data,
+    );
   }
 }
+
+const concat = (chunks: readonly Uint8Array[]): Uint8Array => {
+  const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return result;
+};

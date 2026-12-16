@@ -66,3 +66,10 @@ const route = app
 export default route;
 export type AppType = typeof route;
 export { YDurableObjects };
+export {
+  BareDurableObject,
+  CustomYDurableObjects,
+  ImmediateYDurableObjects,
+  KeyValueYDurableObjects,
+  TracedYDurableObjects,
+} from "./objects";

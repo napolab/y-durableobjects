@@ -366,7 +366,8 @@ module durable_object {
     else { ...done, history: { ...done.history, acked: done.history.acked.union(Set(update)) } }
   }
 
-  /// A client sets, changes or renews its own cursor.
+  /// A client sets, changes or renews its own cursor. The message goes back to the sender, too: y-websocket takes
+  /// a connection for dead when it hears nothing for 30 seconds, not even its own awareness.
   pure def announced(w: World, client: str): World = {
     pure val awake = w.wake()
     {
@@ -380,7 +381,9 @@ module durable_object {
       }),
       step: {
         ...awake.step,
-        sent: awake.online().exclude(Set(client)).map(c => { kind: "awareness", cause: client, to: c }),
+        sent: awake.online()
+          .exclude(if (isBroken("awareness goes back to its sender")) Set(client) else Set())
+          .map(c => { kind: "awareness", cause: client, to: c }),
       },
     }
   }
@@ -559,9 +562,15 @@ module durable_object {
     world.online().exclude(Set(c)).forall(other =>
       world.clients.get(other).owned.exclude(Set(c)).subseteq(world.clients.get(c).cursors)))
 
-  /// 配信 (4.6). Replies reach the requester only, and nothing is sent back to its sender.
-  invariant deliveryIsTargeted = world.step.sent.forall(m =>
-    if (m.kind == "reply" or m.kind == "request") m.to == m.cause else m.to != m.cause)
+  /// 配信 (4.6). Replies reach the requester only, and no update is sent back to its sender.
+  invariant deliveryIsTargeted = world.step.sent.forall(m => and {
+    (m.kind == "reply" or m.kind == "request") implies m.to == m.cause,
+    m.kind == "update" implies m.to != m.cause,
+  })
+
+  /// 生存確認 (4.6). Awareness reaches every open connection, the one that it came from included.
+  invariant awarenessReachesEveryone = world.step.sent.filter(m => m.kind == "awareness").forall(m =>
+    world.online().forall(c => world.step.sent.contains({ kind: "awareness", cause: m.cause, to: c })))
 
   /// 圧縮 (4.3). Compaction, and every other write, keeps all that was saved before and adds nothing else.
   invariant savedStaysSaved = world.stored() == world.history.saved
