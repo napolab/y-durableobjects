@@ -13,5 +13,6 @@
     "skipDefaultLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
+  "include": [".", ".cloudflare/types"],
   "exclude": ["example"]
 }

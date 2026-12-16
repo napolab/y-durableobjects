@@ -3,6 +3,5 @@ node_modules
 .turbo
 pnpm-lock.yaml
 dist
-worker-configuration.d.ts
 .claude
 spec/traces.json

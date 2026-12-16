@@ -34,7 +34,7 @@ export class CustomYDurableObjects extends YDurableObjects<Env> {
 /** Gives tests a real SQLite database without the library around it. */
 export class BareDurableObject extends DurableObject {}
 
-/** Declared with `new_classes` in wrangler.toml. */
+/** Declared with `storage: "legacy-kv"` in cloudflare.config.ts. */
 export class KeyValueYDurableObjects extends YDurableObjects<Env> {}
 
 /**
