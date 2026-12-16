@@ -15,10 +15,10 @@
     "@biomejs/biome": "^1.4.1",
     "@cloudflare/workers-types": "^4.20240729.0",
     "typescript": "^5.5.4",
-    "wrangler": "^4.27.0"
+    "wrangler": "^4.174.0"
   },
   "dependencies": {
     "hono": "^4.5.3",
-    "y-durableobjects": "^1.0.0"
+    "y-durableobjects": "^2.0.0"
   }
 }
