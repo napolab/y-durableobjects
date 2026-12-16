@@ -9,6 +9,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# npm trusts this workflow by its file name, so renaming it breaks publishing
+permissions:
+  contents: write # push tags and create releases
+  pull-requests: write # open the "Version Packages" pull request
+  id-token: write # publish to npm with OIDC instead of a token
+
 env:
   NODE_VERSION: "24.22.1"
   PNPM_VERSION: "10.8.1"
@@ -46,4 +52,3 @@ jobs:
           publish: pnpm run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
