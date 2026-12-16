@@ -30,6 +30,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `mutator.config.json` selects the sources; `.claude/skills/` holds the `mutator` and `mutation-test-loop` skills, installed with `npx skills` (`skills-lock.json`)
 - There is no score threshold, so a surviving mutant never fails CI
 
+### Executable Specification
+
+- `spec/durable-object.qnt` is a [Quint](https://quint.sh) model of the SQLite design in `docs/superpowers/specs/`: the rules, the properties and the states worth reaching. `spec/design.qnt` holds its instances and concrete scenarios
+- `pnpm spec` - Type check, run the scenarios, simulate with a fixed seed, and check that the specification is able to fail (about a minute; runs in CI)
+- `pnpm spec:sensitivity "timer"` - Only the observations and broken rules whose name contains "timer"
+- `pnpm spec:verify` - Visit every reachable state of four small instances with TLC. Needs Java 21 and downloads Apalache, so it does not run in CI
+- Run one `quint verify` at a time
+- A new rule needs an `isBroken("...")` switch, and a new property a row in `EXPECTED` of `spec/check-sensitivity.mjs`
+- Simulation samples random runs. It finds counterexamples but proves nothing; `spec:verify` is exhaustive only within the bounds of its instances
+
 ### Release Process
 
 - `pnpm release` - Publish packages using changesets
