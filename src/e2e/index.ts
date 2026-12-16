@@ -6,11 +6,10 @@ import { yRoute } from "..";
 import { upgrade } from "../middleware";
 import { YDurableObjects } from "../yjs";
 
-import type { CloudflareEnv } from "./types";
 import type { YDurableObjectsAppType } from "../yjs";
 
 type Env = {
-  Bindings: { [K in keyof CloudflareEnv]: CloudflareEnv[K] };
+  Bindings: Cloudflare.Env;
 };
 
 const app = new Hono<Env>();

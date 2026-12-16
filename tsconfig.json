@@ -6,12 +6,17 @@
     "esModuleInterop": true,
     "strict": true,
     "lib": ["ESNext"],
-    "types": ["@cloudflare/vitest-plugin/types", "vitest/globals"],
+    "types": [
+      "@cloudflare/workers-types",
+      "@cloudflare/vitest-plugin/types",
+      "vitest/globals"
+    ],
     "noEmit": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
+  "include": [".", ".cloudflare/types"],
   "exclude": ["example"]
 }

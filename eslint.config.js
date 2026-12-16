@@ -22,7 +22,6 @@ const config = [
       "**/dist/**",
       "**/build/**",
       "**/node_modules/**",
-      "worker-configuration.d.ts",
       ".wrangler",
       "example/**",
       "*.config.js",
@@ -68,7 +67,7 @@ const config = [
       },
       globals: {
         ...globals.es2024,
-        CloudflareEnv: "readonly",
+        Cloudflare: "readonly",
         Queue: "readonly",
         ExecutionContext: "readonly",
         ExportedHandler: "readonly",

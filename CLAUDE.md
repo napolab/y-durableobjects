@@ -12,6 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `pnpm build` - Build the library using tsup
 - `pnpm typecheck` - Run TypeScript type checking
+- `pnpm typegen` - Generate the types of the bindings into `.cloudflare/types` with the Cloudflare CLI (`cf`). `pnpm typecheck` and `pnpm lint` run it first
 - `pnpm lint` - Run all linters (ESLint and Prettier)
 - `pnpm fmt` - Format code with Prettier and ESLint
 - `pnpm test` - Run tests with Vitest
@@ -22,6 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Storage is isolated per test file, not per test: use unique room IDs or `reset()` from `cloudflare:test`
 - Run a single test: `pnpm test path/to/test.test.ts`
 - Tests are configured with `vitest.config.ts` using Cloudflare Workers environment
+- `cloudflare.config.ts` declares the test worker `src/e2e/index.ts`. A binding gets the type of its class only if `worker` is the definition of the worker: with its name as a string, the namespace has no class
 
 ### Mutation Testing
 
