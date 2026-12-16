@@ -1,0 +1,46 @@
+name: Mutation Testing
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24.22.1"
+  PNPM_VERSION: "10.8.1"
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm i
+
+      # Pull requests mutate only their diff. Pushes to main run everything and
+      # fill the cache. No threshold is set: undetected mutants are annotated,
+      # they do not fail the job.
+      - name: Mutation testing
+        uses: mizchi/mutator@549eac9262ffcd87385fcd697f7154b0391be96e # v0.5.8
+        with:
+          time-budget: "300"

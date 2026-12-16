@@ -6,7 +6,7 @@
     "esModuleInterop": true,
     "strict": true,
     "lib": ["ESNext"],
-    "types": ["@cloudflare/vitest-pool-workers", "vitest/globals"],
+    "types": ["@cloudflare/vitest-plugin/types", "vitest/globals"],
     "noEmit": true,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,

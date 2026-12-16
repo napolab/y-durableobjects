@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: "22.14.0"
+  NODE_VERSION: "24.22.1"
   PNPM_VERSION: "10.8.1"
 
 jobs:

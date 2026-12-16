@@ -59,7 +59,9 @@
     "publint": "publint",
     "release": "changeset publish",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest --passWithNoTests"
+    "test:watch": "vitest --passWithNoTests",
+    "mutation": "mutator",
+    "mutation:diff": "mutator --since origin/main"
   },
   "author": "naporin0624",
   "files": [
@@ -76,10 +78,11 @@
   ],
   "devDependencies": {
     "@changesets/cli": "^2.29.2",
-    "@cloudflare/vitest-pool-workers": "^0.8.18",
+    "@cloudflare/vitest-plugin": "1.11.3",
     "@eslint/compat": "^1.2.8",
     "@eslint/eslintrc": "^3.3.1",
     "@eslint/js": "^9.24.0",
+    "@mizchi/mutator": "0.5.8",
     "@typescript-eslint/eslint-plugin": "^8.30.1",
     "@typescript-eslint/parser": "^8.30.1",
     "@vitest/eslint-plugin": "^1.1.42",
@@ -102,7 +105,8 @@
     "tsup": "^8.4.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.30.1",
-    "vitest": "3.0.9",
+    "vite": "^8.4.3",
+    "vitest": "5.1.2",
     "wrangler": "^4.27.0"
   },
   "dependencies": {
