@@ -13,4 +13,4 @@ const route = app.route(
 
 export default route;
 export type AppType = typeof route;
-export { YDurableObjects, YDurableObjects as Room };
+export { YDurableObjects as Room };

@@ -7,12 +7,6 @@ main="src/index.ts"
 name = "Y_DURABLE_OBJECTS"
 class_name = "Room"
 
-# A key-value class cannot become a SQLite one, so the rooms moved to a new class.
 [exports.Room]
 type = "durable-object"
 storage = "sqlite"
-
-# YDurableObjects still holds the old rooms. Removing it would lose them.
-[exports.YDurableObjects]
-type = "durable-object"
-storage = "legacy-kv"
